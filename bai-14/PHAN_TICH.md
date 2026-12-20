@@ -58,3 +58,30 @@ for n in (2000, 4000, 8000):
     t2 = timeit.timeit(lambda: g.match_v2(reqs), number=1)
     print(f'n={n}: v1={t1:.4f}s, v2={t2:.6f}s')"
 4. So sánh 5 tiêu chíTiêu chímatch_v1 (Duyệt danh sách chờ)match_v2 (Bảng băm theo tuyến)Thời gian (Big-O)$O(n^2)$ tệ nhất (không ai ghép), $O(n)$ tốt nhất$O(n)$ trung bình / kỳ vọng (amortized)Bộ nhớ phụ (Big-O)$O(n)$$O(n)$Kết quả đoChậm nhanh theo $n^2$, vỡ mốc 100.000 yêu cầuNhanh, đáp ứng tốt mốc 100.000 yêu cầu (< 1s)Dễ đọc & bảo trìRất đơn giản, dễ kiểm chứng logicHơi nhiều trạng thái phụ hơn (đồng bộ pending và thứ tự chờ)Mức độ phù hợpChỉ hợp cho test đối chứng nhỏPhù hợp vận hành giờ cao điểm sân bay5. Lựa chọn cho match_linesChọn match_v2 cho match_lines. Lý do: yêu cầu nghiệp vụ có thể chạm mốc 100.000 yêu cầu trên hàng chục nghìn tuyến; match_v1 có độ phức tạp $O(n^2)$ ở kịch bản ít/không ghép sẽ treo hoặc vượt ngân sách thời gian, trong khi match_v2 giữ độ phức tạp $O(n)$ và vẫn đảm bảo đúng thứ tự ghép lẫn thứ tự waiting.
+
+## Phần 2: Chạy tay 8 yêu cầu của kịch bản
+
+Giả sử 8 yêu cầu của kịch bản là:
+1. `("KH01", "Mỹ Đình", "Nội Bài")`
+2. `("KH02", "Cầu Giấy", "Nội Bài")`
+3. `("KH03", "mỹ đình", "nội bài")`
+4. `("KH04", "Nội Bài", "Mỹ Đình")`
+5. `("KH05", "cầu giấy", "nội bài")`
+6. `("KH06", "Hà Đông", "Nội Bài")`
+7. `("KH07", "Long Biên", "Nội Bài")`
+8. `("KH01", "Mỹ Đình", "Nội Bài")` *(hoặc yêu cầu trùng khách đang chờ để kích hoạt Bẫy 3)*
+
+| Bước | Yêu cầu | `match_v1` (trạng thái chờ & so sánh tuyến) | `match_v2` (trạng thái chờ & so sánh tuyến) | `pairs` sau bước |
+| :---: | :--- | :--- | :--- | :--- |
+| 1 | `KH01: A->B` | Chờ: `[A->B: KH01]` (0 so sánh) | `pending`: `{A->B: KH01}` (1 tra) | `[]` |
+| 2 | `KH02: C->B` | Chờ: `[A->B: KH01, C->B: KH02]` (1 so sánh) | `pending`: `{A->B: KH01, C->B: KH02}` (1 tra) | `[]` |
+| 3 | `KH03: a->b` | Khớp `A->B`, xóa; Chờ: `[C->B: KH02]` (1 so sánh) | Khớp `A->B`, xóa; `pending`: `{C->B: KH02}` (1 tra) | `[(KH01, KH03)]` |
+| 4 | `KH04: B->A` | Chờ: `[C->B: KH02, B->A: KH04]` (1 so sánh) | `pending`: `{C->B: KH02, B->A: KH04}` (1 tra) | `[(KH01, KH03)]` |
+| 5 | `KH05: c->b` | Khớp `C->B`, xóa; Chờ: `[B->A: KH04]` (1 so sánh) | Khớp `C->B`, xóa; `pending`: `{B->A: KH04}` (1 tra) | `[(KH01, KH03), (KH02, KH05)]` |
+| 6 | `KH06: D->B` | Chờ: `[B->A: KH04, D->B: KH06]` (2 so sánh) | `pending`: `{B->A: KH04, D->B: KH06}` (1 tra) | `[(KH01, KH03), (KH02, KH05)]` |
+| 7 | `KH07: E->B` | Chờ: `[B->A: KH04, D->B: KH06, E->B: KH07]` (3 so sánh) | `pending`: `{..., E->B: KH07}` (1 tra) | `[(KH01, KH03), (KH02, KH05)]` |
+| 8 | `KH04: B->A` *(tự ghép)* | Khớp `B->A` nhưng `waiter == cid` -> bỏ qua (1 so sánh) | Khớp `B->A` nhưng `waiter == cid` -> bỏ qua (1 tra) | `[(KH01, KH03), (KH02, KH05)]` |
+
+Cuối kịch bản: `waiting = ["KH04", "KH06", "KH07"]`.
+
+---
