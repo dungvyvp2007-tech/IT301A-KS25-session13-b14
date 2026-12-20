@@ -29,7 +29,14 @@
           waiting_entries.append([r, cid])
   waiting = [e.cid for e in waiting_entries]
   return pairs, waiting
-Giải pháp 2 (match_v2): Bảng băm theo tuyến (dict[route, customer_id]) + giữ thứ tự chờÝ tưởng (2–3 câu): Dùng bảng băm ánh xạ route -> mã_khách_chờ để tra cứu và ghép cặp trong $O(1)$ trung bình thay vì duyệt toàn bộ danh sách chờ. Để trả waiting đúng thứ tự đặt mà không cần quét lại toàn bộ yêu cầu theo cách phức tạp, đánh dấu khách đã được ghép (hoặc lưu danh sách thứ tự kèm cờ đã ghép / lọc một lượt cuối). Cách này đáp ứng tốt mốc 100.000 yêu cầu.Minh họa ví dụ mục 1: pending[("MỸ ĐÌNH", "NỘI BÀI")] = "KH01". KH03 tra pending trúng ngay KH01 -> ghép ("KH01", "KH03"), xóa key khỏi pending. KH04 đặt pending[("NỘI BÀI", "MỸ ĐÌNH")] = "KH04".Mã giả:Plaintextpending = {}, pairs = [], order = [], matched = set_flag_or_list
+### Giải pháp 2 (`match_v2`): Bảng băm theo tuyến (`dict[route, customer_id]`) + giữ thứ tự chờ
+
+- **Ý tưởng (2–3 câu):** Dùng bảng băm ánh xạ `route -> mã_khách_chờ` để tra cứu và ghép cặp trong $O(1)$ trung bình thay vì duyệt toàn bộ danh sách chờ. Để trả `waiting` đúng thứ tự đặt mà không cần quét lại toàn bộ yêu cầu theo cách phức tạp, đánh dấu khách đã được ghép (hoặc lưu danh sách thứ tự kèm cờ đã ghép / lọc một lượt cuối). Cách này đáp ứng tốt mốc 100.000 yêu cầu.
+- **Minh họa ví dụ mục 1:** `pending[("MỸ ĐÌNH", "NỘI BÀI")] = "KH01"`. `KH03` tra `pending` trúng ngay `KH01` $\rightarrow$ ghép `("KH01", "KH03")`, xóa key khỏi `pending`. `KH04` đặt `pending[("NỘI BÀI", "MỸ ĐÌNH")] = "KH04"`.
+- **Mã giả:**
+
+```text
+pending = {}, pairs = [], order = [], matched = set_flag_or_list
 for cid, p, d in requests:
     r = route_of(p, d)
     comp_count += 1
